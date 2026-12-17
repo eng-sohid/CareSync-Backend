@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import { db } from "./db.js";
 
+import booking from "./routes/booking.js";
+
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL }));
 app.use(express.json());
@@ -67,5 +69,8 @@ app.get("/api/doctors", async (req, res) => {
     res.status(500).json({ message: "Could not load doctors" });
   }
 });
+
+//Booking Api ------------------------------------------------?
+app.use("/api", booking);
 
 app.listen(process.env.PORT || 5000);
