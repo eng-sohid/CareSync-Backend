@@ -5,6 +5,7 @@ import { db } from "./db.js";
 
 import booking from "./routes/booking.js";
 import payment from "./routes/payment.js";
+import admin from "./routes/admin.js";
 
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL }));
@@ -96,5 +97,8 @@ app.post("/api/contact", async (req, res) => {
     res.status(500).json({ message: "Could not save ticket" });
   }
 });
+//Admin api --------------------------------?
+
+app.use("/api/admin", admin);
 
 app.listen(process.env.PORT || 5000);
