@@ -21,5 +21,51 @@ app.get("/api/doctors/featured", async (_req, res) => {
     res.status(500).json({ message: "Could not load doctors" });
   }
 });
+app.get("/api/doctors", async (req, res) => {
+  try {
+    const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    const safe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const search = safe(str(req.query.search));
+    const department = str(req.query.department);
+    const location = str(req.query.location);
+    const min = Number(str(req.query.minFee));
+    const max = Number(str(req.query.maxFee));
+
+    const filter: Record<string, unknown> = { verified: true };
+    if (search) {
+      filter.$or = ["name", "department", "location"].map((k) => ({
+        [k]: { $regex: search, $options: "i" },
+      }));
+    }
+    if (department) filter.department = department;
+    if (location) filter.location = location;
+    if (min || max)
+      filter.fee = { ...(min && { $gte: min }), ...(max && { $lte: max }) };
+
+    const sorts: Record<string, Record<string, 1 | -1>> = {
+      rating: { rating: -1, _id: 1 },
+      feeLow: { fee: 1, _id: 1 },
+      feeHigh: { fee: -1, _id: 1 },
+    };
+    const sort = sorts[str(req.query.sort)] ?? sorts.rating;
+    const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
+    const limit = 4;
+
+    const col = db.collection("doctors");
+    const [doctors, total] = await Promise.all([
+      col
+        .find(filter)
+        .sort(sort)
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .toArray(),
+      col.countDocuments(filter),
+    ]);
+    res.json({ doctors, page, totalPages: Math.ceil(total / limit) });
+  } catch {
+    res.status(500).json({ message: "Could not load doctors" });
+  }
+});
 
 app.listen(process.env.PORT || 5000);
