@@ -4,6 +4,7 @@ import cors from "cors";
 import { db } from "./db.js";
 
 import booking from "./routes/booking.js";
+import payment from "./routes/payment.js";
 
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL }));
@@ -72,5 +73,28 @@ app.get("/api/doctors", async (req, res) => {
 
 //Booking Api ------------------------------------------------?
 app.use("/api", booking);
+
+//Payment Api------------------------------------------?
+
+app.use("/api", payment);
+
+//Contac Api--------------------------------------------?
+app.post("/api/contact", async (req, res) => {
+  const { name, email, subject, message } = req.body;
+  if (
+    ![name, email, subject, message].every(
+      (v) => typeof v === "string" && v.trim(),
+    )
+  )
+    return void res.status(400).json({ message: "All fields are required" });
+  try {
+    await db
+      .collection("tickets")
+      .insertOne({ name, email, subject, message, createdAt: new Date() });
+    res.status(201).json({ message: "Support ticket submitted" });
+  } catch {
+    res.status(500).json({ message: "Could not save ticket" });
+  }
+});
 
 app.listen(process.env.PORT || 5000);
