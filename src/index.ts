@@ -8,6 +8,7 @@ import payment from "./routes/payment.js";
 import admin from "./routes/admin.js";
 import operator from "./routes/operator.js";
 import aiRoutes from "./routes/ai.js";
+import wishlistRoutes from "./routes/wishlist.js";
 
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL }));
@@ -99,16 +100,20 @@ app.post("/api/contact", async (req, res) => {
     res.status(500).json({ message: "Could not save ticket" });
   }
 });
-//Admin api --------------------------------?
+//Admin  --------------------------------?
 
 app.use("/api/admin", admin);
 
-//Oparetor Api----------------------------?
+//Oparetor ----------------------------?
 
 app.use("/api", operator);
 
-//Ai Api-----------------------------?
+//Ai -----------------------------?
 
 app.use("/api", aiRoutes);
+
+//Wishlist --------------------------------?
+
+app.use("/api", wishlistRoutes);
 
 app.listen(process.env.PORT || 5000);
