@@ -7,6 +7,7 @@ import booking from "./routes/booking.js";
 import payment from "./routes/payment.js";
 import admin from "./routes/admin.js";
 import operator from "./routes/operator.js";
+import aiRoutes from "./routes/ai.js";
 
 const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL }));
@@ -105,5 +106,9 @@ app.use("/api/admin", admin);
 //Oparetor Api----------------------------?
 
 app.use("/api", operator);
+
+//Ai Api-----------------------------?
+
+app.use("/api", aiRoutes);
 
 app.listen(process.env.PORT || 5000);
