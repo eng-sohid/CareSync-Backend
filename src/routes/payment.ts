@@ -41,6 +41,38 @@ router.patch(
     res.json({ message: "Appointment cancelled" });
   },
 );
+router.get("/payments/mine", requireRole("patient"), async (_req, res) => {
+  const list = await payments
+    .aggregate([
+      { $match: { patientId: res.locals.user.sub, status: "paid" } },
+      { $addFields: { appId: { $toObjectId: "$appointmentId" } } },
+      {
+        $lookup: {
+          from: "appointments",
+          localField: "appId",
+          foreignField: "_id",
+          as: "appointment",
+        },
+      },
+      { $unwind: "$appointment" },
+      { $sort: { paidAt: -1 } },
+      {
+        $project: {
+          tranId: 1,
+          amount: 1,
+          amountCents: 1,
+          paidAt: 1,
+          patientName: "$appointment.patientName",
+          doctorName: "$appointment.doctorName",
+          date: "$appointment.date",
+          startTime: "$appointment.startTime",
+          mode: "$appointment.mode",
+        },
+      },
+    ])
+    .toArray();
+  res.json(list);
+});
 
 router.post("/payment/init", requireRole("patient"), async (req, res) => {
   try {
