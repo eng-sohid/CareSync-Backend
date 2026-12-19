@@ -104,11 +104,33 @@ router.get(
   "/slots",
   requireRole("patient", "operator", "admin"),
   async (req, res) => {
-    res.json(
-      await slots
-        .find({ doctorId: String(req.query.doctorId) })
+    const doctorId = String(req.query.doctorId);
+    const zone = { timeZone: "Asia/Dhaka" } as const;
+    const now = new Date();
+    const today = now.toLocaleDateString("en-CA", zone);
+    const time = now.toLocaleTimeString("en-GB", {
+      ...zone,
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const [list, taken] = await Promise.all([
+      slots
+        .find({ doctorId, date: { $gte: today } })
         .sort({ date: 1, startTime: 1 })
         .toArray(),
+      appointments
+        .find({ doctorId, status: "confirmed", date: { $gte: today } })
+        .toArray(),
+    ]);
+    const takenKeys = new Set(taken.map((a) => `${a.date}|${a.startTime}`));
+    res.json(
+      list
+        .filter((s) => s.date > today || s.startTime > time)
+        .map((s) => ({
+          ...s,
+          booked: takenKeys.has(`${s.date}|${s.startTime}`),
+        })),
     );
   },
 );

@@ -31,6 +31,25 @@ app.get("/api/doctors/featured", async (_req, res) => {
     res.status(500).json({ message: "Could not load doctors" });
   }
 });
+///
+app.get("/api/doctors/:id", async (req, res) => {
+  try {
+    const id = String(req.params.id);
+    if (!ObjectId.isValid(id))
+      return void res.status(404).json({ message: "Doctor not found" });
+    const doctor = await db
+      .collection("doctors")
+      .findOne(
+        { _id: new ObjectId(id), verified: true },
+        { projection: { userId: 0 } },
+      );
+    if (!doctor)
+      return void res.status(404).json({ message: "Doctor not found" });
+    res.json(doctor);
+  } catch {
+    res.status(500).json({ message: "Could not load doctor" });
+  }
+});
 
 app.get("/api/doctors", async (req, res) => {
   try {
