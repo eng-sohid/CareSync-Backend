@@ -33,13 +33,33 @@ router.post("/operator/profile", requireRole("operator"), async (req, res) => {
 
 router.get("/slots/mine", requireRole("operator"), async (_req, res) => {
   const doctor = await myDoctor(res.locals.user.sub);
+  if (!doctor) return void res.json([]);
+  const list = await slots
+    .find({ doctorId: String(doctor._id) })
+    .sort({ date: 1, startTime: 1 })
+    .toArray();
+  const used = await appointments
+    .find({
+      slotId: { $in: list.map((s) => String(s._id)) },
+      status: { $ne: "cancelled" },
+    })
+    .toArray();
+  const usedIds = new Set(used.map((a) => a.slotId));
+  res.json(list.map((s) => ({ ...s, booked: usedIds.has(String(s._id)) })));
+});
+
+router.get("/operator/profile", requireRole("operator"), async (_req, res) => {
+  const d = await myDoctor(res.locals.user.sub);
   res.json(
-    doctor
-      ? await slots
-          .find({ doctorId: String(doctor._id) })
-          .sort({ date: 1, startTime: 1 })
-          .toArray()
-      : [],
+    d
+      ? {
+          department: d.department,
+          location: d.location,
+          clinic: d.clinic,
+          fee: d.fee,
+          verified: d.verified,
+        }
+      : null,
   );
 });
 
