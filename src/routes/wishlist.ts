@@ -23,7 +23,14 @@ router.get("/wishlist", requireRole("patient"), async (_req, res) => {
   const ids = rows
     .filter((r) => ObjectId.isValid(r.doctorId))
     .map((r) => new ObjectId(r.doctorId));
-  res.json(await doctors.find({ _id: { $in: ids }, verified: true }).toArray());
+  res.json(
+    await doctors
+      .find(
+        { _id: { $in: ids }, verified: true },
+        { projection: { userId: 0, licenseNumber: 0, licenseUrl: 0 } },
+      )
+      .toArray(),
+  );
 });
 
 router.put("/wishlist/:doctorId", requireRole("patient"), async (req, res) => {

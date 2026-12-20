@@ -16,19 +16,59 @@ await appointments.createIndex(
 const myDoctor = (userId?: string) => doctors.findOne({ userId });
 
 router.post("/operator/profile", requireRole("operator"), async (req, res) => {
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const { department, location, clinic, fee } = req.body;
-  if (!department || !location || !clinic || !(Number(fee) > 0))
-    return void res.status(400).json({ message: "All fields are required" });
+  const licenseNumber = str(req.body.licenseNumber);
+  const licenseUrl = str(req.body.licenseUrl);
+
+  if (
+    !department ||
+    !location ||
+    !clinic ||
+    !(Number(fee) > 0) ||
+    !licenseNumber ||
+    !/^https:\/\/\S+$/.test(licenseUrl)
+  )
+    return void res.status(400).json({
+      message:
+        "All fields are required, including your license number and a photo of your license",
+    });
+
   const { sub, name } = res.locals.user;
-  await doctors.updateOne(
-    { userId: sub },
-    {
-      $set: { name, department, location, clinic, fee: Number(fee) },
-      $setOnInsert: { verified: false, rating: 0 },
-    },
-    { upsert: true },
-  );
-  res.json({ message: "Profile saved" });
+  const existing = await doctors.findOne({ userId: sub });
+  const licenseChanged =
+    !existing ||
+    existing.licenseNumber !== licenseNumber ||
+    existing.licenseUrl !== licenseUrl;
+  const fields = {
+    name,
+    department,
+    location,
+    clinic,
+    fee: Number(fee),
+    licenseNumber,
+    licenseUrl,
+  };
+
+  if (existing) {
+    await doctors.updateOne(
+      { userId: sub },
+      { $set: { ...fields, ...(licenseChanged && { verified: false }) } },
+    );
+  } else {
+    await doctors.insertOne({
+      ...fields,
+      userId: sub,
+      verified: false,
+      rating: 0,
+    });
+  }
+  res.json({
+    message:
+      existing?.verified && licenseChanged
+        ? "Profile saved. Your new license needs to be reviewed again."
+        : "Profile saved",
+  });
 });
 
 router.get("/slots/mine", requireRole("operator"), async (_req, res) => {
@@ -58,6 +98,8 @@ router.get("/operator/profile", requireRole("operator"), async (_req, res) => {
           clinic: d.clinic,
           fee: d.fee,
           verified: d.verified,
+          licenseNumber: d.licenseNumber ?? "",
+          licenseUrl: d.licenseUrl ?? "",
         }
       : null,
   );
@@ -181,6 +223,11 @@ router.post("/appointments", requireRole("patient"), async (req, res) => {
       .status(409)
       .json({ message: "You already requested this slot" });
 
+  const symptoms =
+    typeof req.body.symptoms === "string"
+      ? req.body.symptoms.trim().slice(0, 500)
+      : "";
+
   await appointments.insertOne({
     slotId: id,
     doctorId,
@@ -191,6 +238,7 @@ router.post("/appointments", requireRole("patient"), async (req, res) => {
     mode,
     patientId,
     patientName: res.locals.user.name,
+    symptoms,
     status: "pending",
     paymentStatus: "unpaid",
     createdAt: new Date(),

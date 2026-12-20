@@ -64,12 +64,19 @@ router.patch("/doctors/:id", async (req, res) => {
   const id = String(req.params.id);
   if (!ObjectId.isValid(id))
     return void res.status(400).json({ message: "Invalid id" });
+  const verified = req.body.verified === true;
+  const doctor = await db
+    .collection("doctors")
+    .findOne({ _id: new ObjectId(id) });
+  if (!doctor)
+    return void res.status(404).json({ message: "Doctor not found" });
+  if (verified && doctor.userId && !doctor.licenseUrl)
+    return void res
+      .status(400)
+      .json({ message: "This doctor has not submitted a license yet" });
   await db
     .collection("doctors")
-    .updateOne(
-      { _id: new ObjectId(id) },
-      { $set: { verified: req.body.verified === true } },
-    );
+    .updateOne({ _id: new ObjectId(id) }, { $set: { verified } });
   res.json({ message: "Doctor updated" });
 });
 

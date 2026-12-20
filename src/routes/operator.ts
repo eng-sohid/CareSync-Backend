@@ -83,6 +83,61 @@ router.patch(
   },
 );
 
+router.patch(
+  "/operator/appointments/:id/attendance",
+  requireRole("operator"),
+  async (req, res) => {
+    const id = String(req.params.id);
+    const attendance = String(req.body.attendance);
+    const doctorId = await myDoctorId(res.locals.user.sub);
+    if (
+      !doctorId ||
+      !ObjectId.isValid(id) ||
+      !["present", "absent"].includes(attendance)
+    )
+      return void res.status(400).json({ message: "Invalid request" });
+    const r = await appointments.updateOne(
+      { _id: new ObjectId(id), doctorId, status: { $in: PAID } },
+      { $set: { attendance } },
+    );
+    if (!r.matchedCount)
+      return void res.status(404).json({ message: "Appointment not found" });
+    res.json({ message: "Attendance saved" });
+  },
+);
+
+// শুধু এই doctor-এর সাথে রোগীর আগের সম্পূর্ণ হওয়া visit
+router.get(
+  "/operator/patients/:patientId/history",
+  requireRole("operator"),
+  async (req, res) => {
+    const doctorId = await myDoctorId(res.locals.user.sub);
+    if (!doctorId) return void res.json([]);
+    res.json(
+      await appointments
+        .find(
+          {
+            doctorId,
+            patientId: String(req.params.patientId),
+            status: "completed",
+          },
+          {
+            projection: {
+              date: 1,
+              startTime: 1,
+              symptoms: 1,
+              prescription: 1,
+              notes: 1,
+            },
+          },
+        )
+        .sort({ date: -1, startTime: -1 })
+        .limit(10)
+        .toArray(),
+    );
+  },
+);
+
 // Challenge 1: Aggregation
 router.get(
   "/analytics/operator",

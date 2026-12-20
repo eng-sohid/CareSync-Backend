@@ -17,12 +17,15 @@ app.use(cors({ origin: process.env.CLIENT_URL }));
 app.use(express.json());
 app.get("/", (_req, res) => res.send("CareSync API running"));
 
+// public API-তে license আর userId কখনো যাবে না
+const publicFields = { userId: 0, licenseNumber: 0, licenseUrl: 0 };
+
 // ---------- Doctors ----------
 app.get("/api/doctors/featured", async (_req, res) => {
   try {
     const doctors = await db
       .collection("doctors")
-      .find({ verified: true })
+      .find({ verified: true }, { projection: publicFields })
       .sort({ rating: -1 })
       .limit(4)
       .toArray();
@@ -31,7 +34,7 @@ app.get("/api/doctors/featured", async (_req, res) => {
     res.status(500).json({ message: "Could not load doctors" });
   }
 });
-///
+
 app.get("/api/doctors/:id", async (req, res) => {
   try {
     const id = String(req.params.id);
@@ -41,7 +44,7 @@ app.get("/api/doctors/:id", async (req, res) => {
       .collection("doctors")
       .findOne(
         { _id: new ObjectId(id), verified: true },
-        { projection: { userId: 0 } },
+        { projection: publicFields },
       );
     if (!doctor)
       return void res.status(404).json({ message: "Doctor not found" });
@@ -85,7 +88,7 @@ app.get("/api/doctors", async (req, res) => {
     const col = db.collection("doctors");
     const [doctors, total] = await Promise.all([
       col
-        .find(filter)
+        .find(filter, { projection: publicFields })
         .sort(sort)
         .skip((page - 1) * limit)
         .limit(limit)
